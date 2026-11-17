@@ -3,6 +3,3 @@ xcuserdata/
 DerivedData/
 .build/
 .swiftpm/
-*.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-# El .xcodeproj se genera con XcodeGen a partir de project.yml
-PocketDock.xcodeproj/

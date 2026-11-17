@@ -6,7 +6,8 @@ Un dock de accesos directos para tu Mac que vive en tu iPhone, como un macro pad
 
 ```
 PocketDock/
-├── project.yml                 # Definición del proyecto (XcodeGen)
+├── PocketDock.xcodeproj        # Proyecto de Xcode
+├── Config/                     # Info.plist con claves que no caben en build settings
 ├── Packages/PocketDockKit/     # Código compartido: modelos y protocolo de red
 ├── Apps/Mac/                   # App de barra de menú: anuncia la Mac y ejecuta acciones
 └── Apps/iOS/                   # App del iPhone: cuadrícula de botones
@@ -26,13 +27,10 @@ manéjalo en `ActionRunner`.
 ## Correr el proyecto
 
 ```sh
-brew install xcodegen      # una sola vez
-xcodegen generate
 open PocketDock.xcodeproj
 ```
 
-- Elige tu Team en *Signing & Capabilities* de ambos targets.
-- Corre `PocketDockMac` (aparece un ícono en la barra de menú) y luego `PocketDockiOS` en tu iPhone,
+- Corre `PocketDockMac` (aparece un ícono en la barra de menú) y luego `PocketDock` en tu iPhone,
   conectado a la misma red Wi-Fi. Acepta el permiso de red local en ambos.
 
 Tests del paquete compartido:
