@@ -45,4 +45,11 @@ cd Packages/PocketDockKit && swift test
 - [ ] Acciones: combinaciones de teclas (permiso de Accesibilidad), Atajos de Apple, control de media
 - [ ] Reordenar botones, páginas y carpetas
 - [ ] Panel flotante en la Mac con atajo de teclado
-- [ ] Perfiles por app activa, widget, Apple Watch
+- [ ] Perfiles por app activa, widget
+
+## Versión 2
+
+- [ ] App de Apple Watch: botones favoritos sincronizados desde el iPhone. El reloj no puede
+      conectarse directo a la Mac (watchOS limita Network.framework y Bonjour), así que manda
+      los comandos al iPhone por WatchConnectivity y el iPhone los reenvía. Hay que validar la
+      latencia con la app del iPhone en segundo plano.
