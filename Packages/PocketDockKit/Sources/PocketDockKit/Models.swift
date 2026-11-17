@@ -43,8 +43,15 @@ public struct AppInfo: Codable, Hashable, Identifiable, Sendable {
 }
 
 /// Mensajes iPhone → Mac.
+///
+/// Flujo de conexión:
+/// 1. `hello` con el token guardado (o `nil` la primera vez).
+/// 2. Si el token es válido, la Mac responde `welcome`.
+///    Si no, responde `pairingRequired` y muestra un código de 6 dígitos en la barra de menú.
+/// 3. El iPhone manda `pair(code:)`; si es correcto recibe `paired(token:)` y luego `welcome`.
 public enum ClientMessage: Codable, Sendable {
-    case hello(deviceName: String)
+    case hello(deviceID: UUID, deviceName: String, token: String?)
+    case pair(code: String)
     case requestApps
     case run(DockAction)
 }
@@ -52,6 +59,15 @@ public enum ClientMessage: Codable, Sendable {
 /// Mensajes Mac → iPhone.
 public enum ServerMessage: Codable, Sendable {
     case welcome(macName: String)
+    case pairingRequired(macName: String)
+    case pairingFailed(attemptsLeft: Int)
+    case paired(token: String)
     case apps([AppInfo])
     case result(ok: Bool, error: String?)
+}
+
+/// Reglas del emparejamiento compartidas por ambas apps.
+public enum Pairing {
+    public static let codeLength = 6
+    public static let maxAttempts = 3
 }

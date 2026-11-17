@@ -59,6 +59,15 @@ struct DeckView: View {
                 }
             }
         }
+        .sheet(isPresented: .constant(pairingMacName != nil)) {
+            if let pairingMacName {
+                PairingView(macName: pairingMacName)
+            }
+        }
+    }
+
+    private var pairingMacName: String? {
+        if case .needsPairing(let name) = client.status { name } else { nil }
     }
 }
 
@@ -97,6 +106,8 @@ private struct ConnectionMenu: View {
                 Label("Buscando", systemImage: "antenna.radiowaves.left.and.right")
             case .connecting(let name):
                 Label(name, systemImage: "ellipsis.circle")
+            case .needsPairing(let name):
+                Label(name, systemImage: "lock")
             case .connected(let name):
                 Label(name, systemImage: "desktopcomputer")
             }
