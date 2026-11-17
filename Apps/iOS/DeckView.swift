@@ -1,0 +1,122 @@
+import PocketDockKit
+import SwiftUI
+
+struct DeckView: View {
+    @Environment(DockClient.self) private var client
+    @Environment(DeckStore.self) private var deck
+    @State private var isPickingApp = false
+
+    private let columns = [GridItem(.adaptive(minimum: 84), spacing: 16)]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 20) {
+                    ForEach(deck.buttons) { button in
+                        DockButtonView(button: button) {
+                            client.run(button.action)
+                        }
+                        .contextMenu {
+                            Button("Eliminar", systemImage: "trash", role: .destructive) {
+                                deck.remove(button)
+                            }
+                        }
+                    }
+                }
+                .padding()
+            }
+            .overlay {
+                if deck.buttons.isEmpty {
+                    ContentUnavailableView(
+                        "Sin botones",
+                        systemImage: "square.grid.3x3",
+                        description: Text("Toca + para agregar una app de tu Mac.")
+                    )
+                }
+            }
+            .navigationTitle("PocketDock")
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    ConnectionMenu()
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Agregar", systemImage: "plus") { isPickingApp = true }
+                        .disabled(client.apps.isEmpty)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let error = client.lastError {
+                    Text(error)
+                        .font(.footnote)
+                        .padding(8)
+                        .frame(maxWidth: .infinity)
+                        .background(.red.opacity(0.15))
+                }
+            }
+            .sheet(isPresented: $isPickingApp) {
+                AppPickerView { app in
+                    deck.add(DockButton(title: app.name, iconPNG: app.iconPNG, action: .openApp(bundleID: app.bundleID)))
+                }
+            }
+        }
+    }
+}
+
+private struct DockButtonView: View {
+    let button: DockButton
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                AppIcon(png: button.iconPNG)
+                    .frame(width: 64, height: 64)
+                Text(button.title)
+                    .font(.caption)
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct ConnectionMenu: View {
+    @Environment(DockClient.self) private var client
+
+    var body: some View {
+        Menu {
+            if client.availableMacs.isEmpty {
+                Text("Buscando Macs…")
+            }
+            ForEach(client.availableMacs, id: \.self) { mac in
+                Button(DockClient.name(of: mac)) { client.connect(to: mac) }
+            }
+        } label: {
+            switch client.status {
+            case .searching:
+                Label("Buscando", systemImage: "antenna.radiowaves.left.and.right")
+            case .connecting(let name):
+                Label(name, systemImage: "ellipsis.circle")
+            case .connected(let name):
+                Label(name, systemImage: "desktopcomputer")
+            }
+        }
+        .labelStyle(.titleAndIcon)
+    }
+}
+
+struct AppIcon: View {
+    let png: Data?
+
+    var body: some View {
+        if let png, let image = UIImage(data: png) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+        } else {
+            RoundedRectangle(cornerRadius: 14)
+                .fill(.quaternary)
+                .overlay(Image(systemName: "app"))
+        }
+    }
+}

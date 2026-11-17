@@ -1,0 +1,63 @@
+# Genera PocketDock.xcodeproj con: xcodegen generate
+name: PocketDock
+
+options:
+  bundleIdPrefix: com.ikki.pocketdock
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    # Pon aquí tu Team ID (o elígelo en Xcode > Signing & Capabilities).
+    DEVELOPMENT_TEAM: ""
+
+packages:
+  PocketDockKit:
+    path: Packages/PocketDockKit
+
+targets:
+  PocketDockMac:
+    type: application
+    platform: macOS
+    sources: [Apps/Mac]
+    dependencies:
+      - package: PocketDockKit
+    info:
+      path: Apps/Mac/Info.plist
+      properties:
+        CFBundleDisplayName: PocketDock
+        LSUIElement: true
+        NSLocalNetworkUsageDescription: PocketDock usa la red local para recibir comandos desde tu iPhone.
+        NSBonjourServices: [_pocketdock._tcp]
+    settings:
+      base:
+        PRODUCT_NAME: PocketDock
+        PRODUCT_BUNDLE_IDENTIFIER: com.ikki.pocketdock.mac
+        ENABLE_HARDENED_RUNTIME: YES
+        # Fuera del sandbox: se distribuirá con Developer ID (necesario para Accesibilidad / teclas).
+        ENABLE_APP_SANDBOX: NO
+
+  PocketDockiOS:
+    type: application
+    platform: iOS
+    sources: [Apps/iOS]
+    dependencies:
+      - package: PocketDockKit
+    info:
+      path: Apps/iOS/Info.plist
+      properties:
+        CFBundleDisplayName: PocketDock
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSLocalNetworkUsageDescription: PocketDock usa la red local para encontrar tu Mac y mandarle comandos.
+        NSBonjourServices: [_pocketdock._tcp]
+    settings:
+      base:
+        PRODUCT_NAME: PocketDock
+        PRODUCT_BUNDLE_IDENTIFIER: com.ikki.pocketdock.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
