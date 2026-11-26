@@ -21,7 +21,7 @@ struct ButtonEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    DockTile(button: draft)
+                    DockTile(button: draft, size: 110)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                 }
@@ -92,37 +92,34 @@ struct ButtonEditorView: View {
     }
 }
 
-/// Las cuatro opciones de estilo, mostradas con el botón real.
+/// Las cuatro opciones de estilo, mostradas con la tecla real.
 private struct LookPicker: View {
     let button: DockButton
     @Binding var selection: DockButtonLook?
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
-                ForEach(DockButtonLook.allCases) { look in
-                    let isSelected = (selection ?? .flat) == look
-                    Button {
-                        selection = look
-                    } label: {
-                        VStack(spacing: 8) {
-                            DockTile(button: preview(look))
-                                .allowsHitTesting(false)
-                            Text(look.displayName)
-                                .font(.caption.weight(isSelected ? .semibold : .regular))
-                                .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                        }
-                        .padding(8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2)
-                        )
-                    }
-                    .buttonStyle(.plain)
+        // Fila fija (sin ScrollView): dentro de un Form el scroll horizontal trababa la selección.
+        HStack(spacing: 0) {
+            ForEach(DockButtonLook.allCases) { look in
+                let isSelected = (selection ?? .flat) == look
+                VStack(spacing: 6) {
+                    DockTile(button: preview(look), size: 58)
+                    Text(look.displayName)
+                        .font(.caption.weight(isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? Color.accentColor : .secondary)
                 }
+                .padding(6)
+                .background(
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 2)
+                )
+                .frame(maxWidth: .infinity)
+                .contentShape(.rect)
+                .onTapGesture { selection = look }
+                .accessibilityAddTraits(.isButton)
             }
-            .padding(.vertical, 4)
         }
+        .padding(.vertical, 4)
     }
 
     private func preview(_ look: DockButtonLook) -> DockButton {
