@@ -144,19 +144,16 @@ struct KeyLayout {
     let gap: CGFloat
     let emptySlots: Int
 
-    init(area: CGSize, keyCount: Int, reserveEmptySlot: Bool = true) {
+    init(area: CGSize, keyCount: Int, showsEmptySlots: Bool = true) {
         let isLandscape = area.width > area.height
         columns = isLandscape ? 6 : 4
         gap = isLandscape ? 16 : 14
         let fitWidth = (area.width - gap * CGFloat(columns + 1)) / CGFloat(columns)
         keySize = max(44, min(fitWidth, 150))
 
-        // Filas que caben en la pantalla; en el tablero de teclas siempre queda un hueco para agregar.
-        let fittingRows = max(1, Int((area.height - gap) / (keySize + gap)))
-        let slotsNeeded = keyCount + (reserveEmptySlot ? 1 : 0)
-        let neededRows = (slotsNeeded + columns - 1) / columns
-        let rows = max(fittingRows, neededRows)
-        emptySlots = reserveEmptySlot ? rows * columns - keyCount : 0
+        // Crece con el usuario: mínimo una fila; al llenarla aparece otra con sus huecos vacíos.
+        let rows = max(1, (keyCount + columns - 1) / columns)
+        emptySlots = showsEmptySlots ? rows * columns - keyCount : 0
     }
 }
 

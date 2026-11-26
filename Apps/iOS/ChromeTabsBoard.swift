@@ -9,7 +9,7 @@ struct ChromeTabsBoard: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let layout = KeyLayout(area: proxy.size, keyCount: client.chromeTabs.count, reserveEmptySlot: false)
+            let layout = KeyLayout(area: proxy.size, keyCount: client.chromeTabs.count, showsEmptySlots: false)
 
             ScrollView {
                 LazyVGrid(
