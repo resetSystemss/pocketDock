@@ -30,6 +30,12 @@ struct ActionRunner {
             guard NSWorkspace.shared.open(url) else {
                 throw RunError.couldNotOpen(url)
             }
+
+        case .openInChrome(let url):
+            try ChromeBridge.open(url)
+
+        case .focusChromeTab(let windowID, let tabID):
+            try ChromeBridge.focus(windowID: windowID, tabID: tabID)
         }
     }
 }

@@ -10,6 +10,29 @@ public enum PocketDockService {
 public enum DockAction: Codable, Hashable, Sendable {
     case openApp(bundleID: String)
     case openURL(URL)
+    /// Abre la página siempre en Chrome; si ya está abierta en alguna ventana, salta a esa pestaña.
+    case openInChrome(URL)
+    /// Salta a una pestaña abierta de Chrome (del tablero de pestañas).
+    case focusChromeTab(windowID: Int, tabID: Int)
+}
+
+/// Una pestaña abierta en Chrome en la Mac.
+public struct BrowserTab: Codable, Hashable, Identifiable, Sendable {
+    public var id: Int
+    public var windowID: Int
+    public var title: String
+    public var url: URL?
+
+    public init(id: Int, windowID: Int, title: String, url: URL?) {
+        self.id = id
+        self.windowID = windowID
+        self.title = title
+        self.url = url
+    }
+}
+
+public enum ChromeApp {
+    public static let bundleID = "com.google.Chrome"
 }
 
 /// Apariencia de un botón en la cuadrícula.
@@ -76,6 +99,7 @@ public enum ClientMessage: Codable, Sendable {
     case hello(deviceID: UUID, deviceName: String, token: String?)
     case pair(code: String)
     case requestApps
+    case requestChromeTabs
     case run(DockAction)
 }
 
@@ -86,6 +110,7 @@ public enum ServerMessage: Codable, Sendable {
     case pairingFailed(attemptsLeft: Int)
     case paired(token: String)
     case apps([AppInfo])
+    case chromeTabs([BrowserTab])
     case result(ok: Bool, error: String?)
 }
 

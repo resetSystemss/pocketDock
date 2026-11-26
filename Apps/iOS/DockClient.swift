@@ -22,6 +22,7 @@ final class DockClient {
     private(set) var status: Status = .searching
     private(set) var availableMacs: [NWBrowser.Result] = []
     private(set) var apps: [AppInfo] = []
+    private(set) var chromeTabs: [BrowserTab] = []
     private(set) var lastError: String?
     private(set) var pairingError: String?
 
@@ -134,6 +135,8 @@ final class DockClient {
             }
         case .apps(let apps):
             self.apps = apps
+        case .chromeTabs(let tabs):
+            chromeTabs = tabs
         case .result(let ok, let error):
             lastError = ok ? nil : error
         }
@@ -148,6 +151,16 @@ final class DockClient {
 
     func cancelPairing() {
         channel?.cancel()
+    }
+
+    /// Ícono de Chrome tomado de la lista de apps de la Mac.
+    var chromeIcon: Data? {
+        apps.first { $0.bundleID == ChromeApp.bundleID }?.iconPNG
+    }
+
+    func requestChromeTabs() {
+        guard isConnected else { return }
+        channel?.send(.requestChromeTabs)
     }
 
     func run(_ action: DockAction) {

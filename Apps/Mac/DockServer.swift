@@ -140,7 +140,7 @@ final class DockServer {
         case .pair(let code):
             handlePairingAttempt(code, from: key)
 
-        case .requestApps, .run:
+        case .requestApps, .requestChromeTabs, .run:
             // Nada se ejecuta sin emparejar primero.
             guard client.isAuthenticated else {
                 client.channel.cancel()
@@ -184,6 +184,9 @@ final class DockServer {
                 let apps = await catalog.installedApps()
                 channel.send(.apps(apps))
             }
+
+        case .requestChromeTabs:
+            channel.send(.chromeTabs(ChromeBridge.openTabs()))
 
         case .run(let action):
             Task {

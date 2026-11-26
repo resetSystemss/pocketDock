@@ -4,11 +4,85 @@ import SwiftUI
 struct DeckView: View {
     @Environment(DockClient.self) private var client
     @Environment(DeckStore.self) private var deck
+    @Environment(SettingsStore.self) private var settings
     @State private var isPickingApp = false
+    @State private var isShowingSettings = false
     @State private var editingButton: DockButton?
     @State private var tapCount = 0
+    @State private var page = Board.keys
+
+    private enum Board { case keys, chromeTabs }
 
     var body: some View {
+        TabView(selection: $page) {
+            keysBoard.tag(Board.keys)
+            if settings.chromeTabsBoard {
+                ChromeTabsBoard { tapCount += 1 }
+                    .tag(Board.chromeTabs)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: settings.chromeTabsBoard ? .always : .never))
+        // Pide las pestañas cada 3 s, solo mientras ese tablero está a la vista.
+        .task(id: isWatchingTabs) {
+            while isWatchingTabs, !Task.isCancelled {
+                client.requestChromeTabs()
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+        .onChange(of: settings.chromeTabsBoard) { _, enabled in
+            if !enabled { page = .keys }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            TopStrip(
+                title: page == .chromeTabs ? "Pestañas de Chrome" : nil,
+                onAdd: { isPickingApp = true },
+                onSettings: { isShowingSettings = true }
+            )
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let error = client.lastError {
+                Text(error)
+                    .font(.footnote)
+                    .foregroundStyle(.white)
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(.red.opacity(0.35))
+            }
+        }
+        .background(Chassis().ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
+        // Es un teclado: la pantalla no se apaga mientras está abierto.
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .sheet(isPresented: $isPickingApp) {
+            AppPickerView(
+                onPick: { app in
+                    addKey(title: app.name, icon: app.iconPNG, action: .openApp(bundleID: app.bundleID))
+                },
+                onPickTab: settings.chromeTabKeys ? { tab in
+                    if let url = tab.url {
+                        addKey(title: tab.title, icon: client.chromeIcon, action: .openInChrome(url))
+                    }
+                } : nil
+            )
+        }
+        .sheet(item: $editingButton) { button in
+            ButtonEditorView(button: button)
+        }
+        .sheet(isPresented: $isShowingSettings) {
+            SettingsView()
+        }
+        .sheet(isPresented: .constant(pairingMacName != nil)) {
+            if let pairingMacName {
+                PairingView(macName: pairingMacName)
+            }
+        }
+    }
+
+    private var keysBoard: some View {
         GeometryReader { proxy in
             let layout = KeyLayout(area: proxy.size, keyCount: deck.buttons.count)
 
@@ -31,46 +105,15 @@ struct DeckView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            TopStrip(onAdd: { isPickingApp = true })
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let error = client.lastError {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(.white)
-                    .padding(8)
-                    .frame(maxWidth: .infinity)
-                    .background(.red.opacity(0.35))
-            }
-        }
-        .background(Chassis().ignoresSafeArea())
-        .preferredColorScheme(.dark)
-        .statusBarHidden()
-        .persistentSystemOverlays(.hidden)
-        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
-        // Es un teclado: la pantalla no se apaga mientras está abierto.
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-        .sheet(isPresented: $isPickingApp) {
-            AppPickerView { app in
-                // Los botones nuevos toman el estilo del último, para que el deck se vea parejo.
-                deck.add(DockButton(
-                    title: app.name,
-                    iconPNG: app.iconPNG,
-                    look: deck.buttons.last?.look,
-                    action: .openApp(bundleID: app.bundleID)
-                ))
-            }
-        }
-        .sheet(item: $editingButton) { button in
-            ButtonEditorView(button: button)
-        }
-        .sheet(isPresented: .constant(pairingMacName != nil)) {
-            if let pairingMacName {
-                PairingView(macName: pairingMacName)
-            }
-        }
+    }
+
+    private var isWatchingTabs: Bool {
+        page == .chromeTabs && settings.chromeTabsBoard && client.isConnected
+    }
+
+    /// Los botones nuevos toman el estilo del último, para que el deck se vea parejo.
+    private func addKey(title: String, icon: Data?, action: DockAction) {
+        deck.add(DockButton(title: title, iconPNG: icon, look: deck.buttons.last?.look, action: action))
     }
 
     private func key(for button: DockButton, size: CGFloat) -> some View {
@@ -95,24 +138,25 @@ struct DeckView: View {
 }
 
 /// Cuántas teclas caben y de qué tamaño, para llenar la pantalla como un teclado.
-private struct KeyLayout {
+struct KeyLayout {
     let columns: Int
     let keySize: CGFloat
     let gap: CGFloat
     let emptySlots: Int
 
-    init(area: CGSize, keyCount: Int) {
+    init(area: CGSize, keyCount: Int, reserveEmptySlot: Bool = true) {
         let isLandscape = area.width > area.height
         columns = isLandscape ? 6 : 4
         gap = isLandscape ? 16 : 14
         let fitWidth = (area.width - gap * CGFloat(columns + 1)) / CGFloat(columns)
         keySize = max(44, min(fitWidth, 150))
 
-        // Filas que caben en la pantalla; siempre queda al menos una tecla vacía para agregar.
+        // Filas que caben en la pantalla; en el tablero de teclas siempre queda un hueco para agregar.
         let fittingRows = max(1, Int((area.height - gap) / (keySize + gap)))
-        let neededRows = (keyCount + 1 + columns - 1) / columns
+        let slotsNeeded = keyCount + (reserveEmptySlot ? 1 : 0)
+        let neededRows = (slotsNeeded + columns - 1) / columns
         let rows = max(fittingRows, neededRows)
-        emptySlots = rows * columns - keyCount
+        emptySlots = reserveEmptySlot ? rows * columns - keyCount : 0
     }
 }
 
@@ -141,15 +185,22 @@ private struct EmptyKey: View {
     }
 }
 
-/// Barra mínima arriba: a qué Mac está conectado y botón para agregar.
+/// Barra mínima arriba: Mac conectada, ajustes y botón para agregar.
 private struct TopStrip: View {
     @Environment(DockClient.self) private var client
+    let title: String?
     let onAdd: () -> Void
+    let onSettings: () -> Void
 
     var body: some View {
-        HStack {
+        HStack(spacing: 18) {
             ConnectionMenu()
             Spacer()
+            if let title {
+                Text(title)
+            }
+            Button("Ajustes", systemImage: "gearshape", action: onSettings)
+                .labelStyle(.iconOnly)
             Button("Agregar", systemImage: "plus", action: onAdd)
                 .labelStyle(.iconOnly)
                 .disabled(client.apps.isEmpty)
