@@ -12,17 +12,40 @@ public enum DockAction: Codable, Hashable, Sendable {
     case openURL(URL)
 }
 
+/// Apariencia de un botón en la cuadrícula.
+public enum DockButtonLook: String, Codable, CaseIterable, Identifiable, Sendable {
+    case flat
+    case keycap3D
+    case sketch
+    case vintage
+
+    public var id: String { rawValue }
+}
+
 /// Un botón de la cuadrícula del iPhone.
 public struct DockButton: Codable, Hashable, Identifiable, Sendable {
     public var id: UUID
     public var title: String
     public var iconPNG: Data?
+    /// Imagen elegida por el usuario; si existe, reemplaza al ícono de la app.
+    public var customImage: Data?
+    /// `nil` en botones guardados antes de que existieran los estilos.
+    public var look: DockButtonLook?
     public var action: DockAction
 
-    public init(id: UUID = UUID(), title: String, iconPNG: Data? = nil, action: DockAction) {
+    public init(
+        id: UUID = UUID(),
+        title: String,
+        iconPNG: Data? = nil,
+        customImage: Data? = nil,
+        look: DockButtonLook? = nil,
+        action: DockAction
+    ) {
         self.id = id
         self.title = title
         self.iconPNG = iconPNG
+        self.customImage = customImage
+        self.look = look
         self.action = action
     }
 }

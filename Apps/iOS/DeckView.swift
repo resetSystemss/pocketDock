@@ -5,18 +5,25 @@ struct DeckView: View {
     @Environment(DockClient.self) private var client
     @Environment(DeckStore.self) private var deck
     @State private var isPickingApp = false
+    @State private var editingButton: DockButton?
+    @State private var tapCount = 0
 
     private let columns = [GridItem(.adaptive(minimum: 84), spacing: 16)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: columns, spacing: 20) {
+                LazyVGrid(columns: columns, spacing: 24) {
                     ForEach(deck.buttons) { button in
-                        DockButtonView(button: button) {
+                        Button(button.title) {
+                            tapCount += 1
                             client.run(button.action)
                         }
+                        .buttonStyle(DockTileButtonStyle(button: button))
                         .contextMenu {
+                            Button("Editar", systemImage: "paintbrush") {
+                                editingButton = button
+                            }
                             Button("Eliminar", systemImage: "trash", role: .destructive) {
                                 deck.remove(button)
                             }
@@ -25,6 +32,7 @@ struct DeckView: View {
                 }
                 .padding()
             }
+            .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
             .overlay {
                 if deck.buttons.isEmpty {
                     ContentUnavailableView(
@@ -55,8 +63,17 @@ struct DeckView: View {
             }
             .sheet(isPresented: $isPickingApp) {
                 AppPickerView { app in
-                    deck.add(DockButton(title: app.name, iconPNG: app.iconPNG, action: .openApp(bundleID: app.bundleID)))
+                    // Los botones nuevos toman el estilo del último, para que el deck se vea parejo.
+                    deck.add(DockButton(
+                        title: app.name,
+                        iconPNG: app.iconPNG,
+                        look: deck.buttons.last?.look,
+                        action: .openApp(bundleID: app.bundleID)
+                    ))
                 }
+            }
+            .sheet(item: $editingButton) { button in
+                ButtonEditorView(button: button)
             }
         }
         .sheet(isPresented: .constant(pairingMacName != nil)) {
@@ -68,24 +85,6 @@ struct DeckView: View {
 
     private var pairingMacName: String? {
         if case .needsPairing(let name) = client.status { name } else { nil }
-    }
-}
-
-private struct DockButtonView: View {
-    let button: DockButton
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                AppIcon(png: button.iconPNG)
-                    .frame(width: 64, height: 64)
-                Text(button.title)
-                    .font(.caption)
-                    .lineLimit(1)
-            }
-        }
-        .buttonStyle(.plain)
     }
 }
 
