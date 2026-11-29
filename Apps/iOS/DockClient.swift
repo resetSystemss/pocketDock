@@ -13,16 +13,32 @@ final class DockClient {
     enum Status: Equatable {
         case searching
         case connecting(String)
+        case needsPairing(String)
         case connected(String)
     }
+
+    private static let deviceIDKey = "device.id"
 
     private(set) var status: Status = .searching
     private(set) var availableMacs: [NWBrowser.Result] = []
     private(set) var apps: [AppInfo] = []
+    private(set) var chromeTabs: [BrowserTab] = []
     private(set) var lastError: String?
+    private(set) var pairingError: String?
 
     private var browser: NWBrowser?
     private var channel: Channel?
+    private var connectedMacName: String?
+
+    /// Identificador estable de este iPhone para la Mac.
+    private let deviceID: UUID = {
+        if let saved = UserDefaults.standard.string(forKey: deviceIDKey), let id = UUID(uuidString: saved) {
+            return id
+        }
+        let id = UUID()
+        UserDefaults.standard.set(id.uuidString, forKey: deviceIDKey)
+        return id
+    }()
 
     init() {
         startBrowsing()
@@ -72,9 +88,15 @@ final class DockClient {
             Task { @MainActor in self?.connectionChanged(state, channel: channel) }
         }
         self.channel = channel
+        connectedMacName = name
+        pairingError = nil
         status = .connecting(name)
         channel.start()
-        channel.send(.hello(deviceName: UIDevice.current.name))
+        channel.send(.hello(
+            deviceID: deviceID,
+            deviceName: UIDevice.current.name,
+            token: TokenStore.token(forMac: name)
+        ))
     }
 
     private func connectionChanged(_ state: NWConnection.State, channel: Channel?) {
@@ -82,8 +104,13 @@ final class DockClient {
         switch state {
         case .failed, .cancelled:
             self.channel = nil
+            // Si se cortó durante el emparejamiento (cancelado o demasiados intentos),
+            // no reconectamos solos para no generar códigos nuevos en bucle.
+            let wasPairing = if case .needsPairing = status { true } else { false }
             status = .searching
-            resultsChanged(Set(availableMacs))
+            if !wasPairing {
+                resultsChanged(Set(availableMacs))
+            }
         default:
             break
         }
@@ -94,9 +121,22 @@ final class DockClient {
         case .welcome(let macName):
             status = .connected(macName)
             lastError = nil
+            pairingError = nil
             channel?.send(.requestApps)
+        case .pairingRequired(let macName):
+            status = .needsPairing(macName)
+        case .pairingFailed(let attemptsLeft):
+            pairingError = attemptsLeft > 0
+                ? "Código incorrecto. Te quedan \(attemptsLeft) intentos."
+                : "Demasiados intentos. Vuelve a conectarte para recibir un código nuevo."
+        case .paired(let token):
+            if let connectedMacName {
+                TokenStore.save(token, forMac: connectedMacName)
+            }
         case .apps(let apps):
             self.apps = apps
+        case .chromeTabs(let tabs):
+            chromeTabs = tabs
         case .result(let ok, let error):
             lastError = ok ? nil : error
         }
@@ -104,8 +144,27 @@ final class DockClient {
 
     // MARK: - Acciones
 
+    func pair(code: String) {
+        pairingError = nil
+        channel?.send(.pair(code: code))
+    }
+
+    func cancelPairing() {
+        channel?.cancel()
+    }
+
+    /// Ícono de Chrome tomado de la lista de apps de la Mac.
+    var chromeIcon: Data? {
+        apps.first { $0.bundleID == ChromeApp.bundleID }?.iconPNG
+    }
+
+    func requestChromeTabs() {
+        guard isConnected else { return }
+        channel?.send(.requestChromeTabs)
+    }
+
     func run(_ action: DockAction) {
-        guard let channel else {
+        guard let channel, isConnected else {
             lastError = "No hay una Mac conectada"
             return
         }

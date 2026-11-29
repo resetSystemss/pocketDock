@@ -21,6 +21,11 @@ PocketDock/
 4. Al conectarse, el iPhone pide la lista de apps instaladas (con íconos) para armar botones.
 5. Tocar un botón manda `.run(acción)` y la Mac la ejecuta (`ActionRunner`).
 
+La primera vez, la Mac muestra un código de 6 dígitos en la barra de menú y el iPhone lo pide.
+Si es correcto, la Mac entrega un token que el iPhone guarda en el Keychain; las siguientes
+conexiones entran solas. Tres intentos fallidos cortan la conexión. Desde el menú de la Mac
+se puede "Olvidar" un dispositivo.
+
 Para agregar un tipo de acción nuevo: agrega un caso a `DockAction` en `PocketDockKit` y
 manéjalo en `ActionRunner`.
 
@@ -41,7 +46,8 @@ cd Packages/PocketDockKit && swift test
 
 ## Pendiente
 
-- [ ] Emparejamiento con código de 6 dígitos (hoy cualquier dispositivo en la red puede conectarse)
+- [x] Emparejamiento con código de 6 dígitos (token en Keychain del iPhone, hash en la Mac)
+- [ ] Cifrar la conexión (TLS con clave derivada del emparejamiento): hoy el tráfico va en claro por la red local
 - [ ] Acciones: combinaciones de teclas (permiso de Accesibilidad), Atajos de Apple, control de media
 - [ ] Reordenar botones, páginas y carpetas
 - [ ] Panel flotante en la Mac con atajo de teclado
